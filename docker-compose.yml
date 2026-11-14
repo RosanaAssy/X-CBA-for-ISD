@@ -1,0 +1,17 @@
+services:
+  lab:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: xcba-lab:cpu
+    working_dir: /work
+    volumes:
+      - ./src:/work/src
+      - ./data:/work/data
+      - ./outputs:/work/outputs
+    mem_limit: 5g
+    cpus: 6
+    environment:
+      - PYTHONHASHSEED=13
+      - DGLBACKEND=pytorch
+    command: ["bash"]
