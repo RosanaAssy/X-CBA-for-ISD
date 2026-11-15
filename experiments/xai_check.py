@@ -64,12 +64,15 @@ class AuthorsDGI(nn.Module):
 def explain(dgi, g, seed, epochs):
     model = AuthorsDGI(dgi, g)
     kw = {"e_features": g.edata["h"]}
+    # as in notebook 3 (cells 33, 46): node features reshaped to 2-D (N, F) for the
+    # explainers, edge features kept 3-D (E, 1, F); the patched forward ignores `feat`
+    f2d = g.ndata["h"].reshape(g.num_nodes(), -1)
     torch.manual_seed(seed)
     gnn = GNNExplainer(model, num_hops=2, num_epochs=epochs, log=False)
-    feat_mask, edge_mask = gnn.explain_graph(g, g.ndata["h"], **kw)
+    feat_mask, edge_mask = gnn.explain_graph(g, f2d, **kw)
     torch.manual_seed(seed)
     pg = PGExplainer(model, num_features=g.edata["h"].shape[-1], num_hops=2)
-    _, pg_weight = pg.explain_graph(g, g.ndata["h"], **kw, training=True)
+    _, pg_weight = pg.explain_graph(g, f2d, **kw, training=True)
     return feat_mask.numpy(), edge_mask.numpy(), pg_weight.detach().numpy()
 
 
