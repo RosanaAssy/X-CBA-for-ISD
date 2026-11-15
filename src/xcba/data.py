@@ -45,7 +45,22 @@ def load_stratified_sample(csv_path, frac=0.1, seed=13, chunksize=500_000):
     return pd.concat(parts, ignore_index=True), counts
 
 
-def preprocess(df, seed=13, test_size=0.3):
+def pair_disjoint_split(X, y, test_size, seed):
+    """Part B, H3 (P4): no unordered IP pair occurs in both train and test.
+
+    Unordered pairs are shuffled with the seed and assigned to the test set until it holds
+    `test_size` of the flows, so the split is 70/30 by flows, not by pairs."""
+    a, b = X["IPV4_SRC_ADDR"].to_numpy(), X["IPV4_DST_ADDR"].to_numpy()
+    key = pd.Series(np.where(a < b, a + "|" + b, b + "|" + a), index=X.index)
+    sizes = key.value_counts()
+    order = np.random.default_rng(seed).permutation(len(sizes))
+    cum = sizes.iloc[order].cumsum().to_numpy()
+    test_pairs = set(sizes.index[order[: int(np.searchsorted(cum, test_size * len(X))) + 1]])
+    te = key.isin(test_pairs).to_numpy()
+    return X[~te], X[te], y[~te], y[te]
+
+
+def preprocess(df, seed=13, test_size=0.3, split="random"):
     """Split, target-encode, clean and L2-normalise (authors' cells 6-17).
 
     Order is the authors': drop ports -> split -> target-encoder fitted on train only ->
@@ -58,8 +73,13 @@ def preprocess(df, seed=13, test_size=0.3):
     df = df.drop(columns=[c for c in PORT_COLS if c in df.columns])
     X = df.drop(columns=["Attack", "Label"])
     y = df[["Attack", "Label"]]
-    X_tr, X_te, y_tr, y_te = train_test_split(
-        X, y, test_size=test_size, random_state=seed, stratify=y)
+    if split == "random":  # the authors' stratified random split
+        X_tr, X_te, y_tr, y_te = train_test_split(
+            X, y, test_size=test_size, random_state=seed, stratify=y)
+    elif split == "pair":
+        X_tr, X_te, y_tr, y_te = pair_disjoint_split(X, y, test_size, seed)
+    else:
+        raise ValueError(split)
 
     cat_cols = [c for c in CAT_COLS if c in X.columns]
     enc = ce.TargetEncoder(cols=cat_cols).fit(X_tr, y_tr.Label)

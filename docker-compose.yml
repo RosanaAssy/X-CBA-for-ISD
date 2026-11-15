@@ -13,6 +13,7 @@ services:
       - ./outputs:/work/outputs
       - ./scripts:/work/scripts
       - ./results:/work/results
+      - ./experiments:/work/experiments
     mem_limit: 5g
     cpus: 6
     environment:

@@ -33,7 +33,7 @@ def set_seed(seed):
 def stage_prep(a, out):
     df, counts = D.load_stratified_sample(a.csv, a.frac, a.seed)
     print(f"sampled {len(df):,} flows"); print(pd.DataFrame(counts).T.to_string())
-    prep = D.preprocess(df, a.seed, a.test_size)
+    prep = D.preprocess(df, a.seed, a.test_size, a.split)
     prep["class_counts"] = counts
     joblib.dump(prep, out / "prep.joblib")
     print("train/test flows:", len(prep["train"]["src"]), len(prep["test"]["src"]),
@@ -96,7 +96,7 @@ def stage_classify(a, out):
     if unknown:
         raise SystemExit(f"unknown models: {sorted(unknown)}")
 
-    rows, per, grid = [], [], []
+    rows, per, grid, all_preds = [], [], [], {}
     for name in uns:  # on unscaled embeddings, as in the Anomal-E code
         print(f"--- {name} (select on {a.select})", flush=True)
         best, cands = B.run_unsupervised(name, X_tr, y_tr, X_te, y_te, a.seed, select=a.select)
@@ -107,6 +107,7 @@ def stage_classify(a, out):
                                            if k not in ("model", "fit_seconds")})})
         print(rows[-1], flush=True)
         per += C.per_class(att_te, pred, rows[-1]["model"], a.seed)
+        all_preds[rows[-1]["model"]] = pred
         grid += [{k: v for k, v in c.items() if k != "pred"} | {"seed": a.seed} for c in cands]
     if sup:
         if a.train_dedup:  # see C.dedup_weighted and DEVIATIONS.md
@@ -120,8 +121,11 @@ def stage_classify(a, out):
                                        sample_weight=w_fit)
         del X_fit
         rows += sup_rows
+        all_preds.update(preds)
         for name, pred in preds.items():
             per += C.per_class(att_te, pred, name, a.seed)
+    # per-flow test predictions (int8), in test_labels.npz order: Part B (base rate, P8)
+    np.savez_compressed(out / f"preds{a.tag}.npz", **all_preds)
     pd.DataFrame(rows).to_csv(out / f"metrics{a.tag}.csv", index=False)
     pd.DataFrame(per).to_csv(out / f"per_class{a.tag}.csv", index=False)
     if grid:
@@ -146,6 +150,9 @@ def main():
                         "(best F1 on the test set), 'val' = 20%% validation split of train")
     p.add_argument("--tag", default="", help="suffix for result files, e.g. _val")
     p.add_argument("--stages", default="prep,train,embed,classify")
+    p.add_argument("--split", choices=["random", "pair"], default="random",
+                   help="train/test split: the authors' stratified random split, or "
+                        "pair-disjoint (Part B, H3)")
     p.add_argument("--train-dedup", action="store_true",
                    help="train supervised models on unique (embedding, label) rows weighted by "
                         "count (needed for 10%% runs in 5 GB of RAM)")
@@ -154,7 +161,7 @@ def main():
 
     out = Path("outputs") / a.name
     out.mkdir(parents=True, exist_ok=True)
-    (out / "config.json").write_text(json.dumps(vars(a), indent=2))
+    (out / f"config{a.tag}.json").write_text(json.dumps(vars(a), indent=2))
     set_seed(a.seed)
     for stage in a.stages.split(","):
         print(f"\n===== {stage} =====", flush=True)
