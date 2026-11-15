@@ -48,7 +48,7 @@ def main():
 
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    g.round(3).to_csv(out.with_suffix(".csv"))
+    g.round(3).to_csv(Path(f"{out}.csv"))
     lines = ["| Model | F1-macro paper | F1-macro ours | Acc paper | Acc ours | DR paper | DR ours "
              "| Precision ours | MCC ours | seeds |", "|" + "---|" * 10]
     fmt = lambda r, m: f"{r[m + '_mean']:.2f} ± {r[m + '_std']:.2f}"
@@ -59,7 +59,7 @@ def main():
                      f"{fmt(r, 'dr')} | {fmt(r, 'precision')} | {fmt(r, 'mcc')} | "
                      f"{int(r['n_seeds'])} |")
     lines.append(f"\nRuns: {', '.join(sorted(df.run.unique()))}. Values in %, mean ± std over seeds.")
-    out.with_suffix(".md").write_text("\n".join(lines) + "\n")
+    Path(f"{out}.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
 
