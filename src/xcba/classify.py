@@ -23,15 +23,16 @@ MODELS = {
                                              allow_writing_files=False),
     "lightgbm": lambda s: LGBMClassifier(objective="binary", num_leaves=10, learning_rate=0.1,
                                          boosting_type="dart", random_state=s,
-                                         num_iteration=50, verbose=-1),
+                                         num_iteration=50, verbose=-1, n_jobs=4),
     "xgboost": lambda s: XGBClassifier(n_estimators=50, learning_rate=0.1, max_depth=3,
-                                       objective="binary:logistic", random_state=s),
+                                       objective="binary:logistic", random_state=s,
+                                       n_jobs=4),
     "hgb": lambda s: HistGradientBoostingClassifier(max_iter=50, learning_rate=0.1,
                                                     max_depth=3, random_state=s),
     "rfc": lambda s: RandomForestClassifier(max_depth=3, min_samples_split=200,
-                                            min_samples_leaf=10, n_jobs=-1, random_state=s),
+                                            min_samples_leaf=10, n_jobs=4, random_state=s),
     "etc": lambda s: ExtraTreesClassifier(min_samples_split=800, min_samples_leaf=20,
-                                          max_depth=3, n_jobs=-1, random_state=s),
+                                          max_depth=3, n_jobs=4, random_state=s),
 }
 
 

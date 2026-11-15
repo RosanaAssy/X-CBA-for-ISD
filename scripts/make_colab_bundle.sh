@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Package the code and one run's prepared data for DGI training on Colab.
-# Usage (on the laptop, project root): bash scripts/make_colab_bundle.sh t2_s13_f10
+# Usage (on the laptop, project root): bash scripts/make_colab_bundle.sh table2_ckpt_f0.10_s13
 # Output: colab/xcba_bundle_<run>.zip -> upload to Google Drive, folder MyDrive/xcba/
 set -euo pipefail
 RUN=${1:?usage: make_colab_bundle.sh <run-name>}
