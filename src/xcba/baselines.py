@@ -126,7 +126,7 @@ def run_unsupervised(name, X_tr, y_tr, X_te, y_te, seed, select="test", max_fit=
             s_val = _scores(model, X_tr[val_idx]) if val_idx is not None else None
             for con in CONTAMINATION:
                 thr = np.quantile(s_fit, 1 - con)
-                pred_te = (s_te > thr).astype(int)
+                pred_te = (s_te > thr).astype(np.int8)
                 score = (f1_score(y_tr[val_idx], (s_val > thr).astype(int), average="macro")
                          if val_idx is not None else f1_score(y_te, pred_te, average="macro"))
                 candidates.append({"model": name, param: value, "fit_set": fit_set,

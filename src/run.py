@@ -84,7 +84,8 @@ def stage_embed(a, out):
 def stage_classify(a, out):
     """Supervised classifiers (X-CBA rows of Table II) and unsupervised detectors (Anomal-E
     rows and the AutoEncoder). Writes metrics.csv, per_class.csv and unsup_grid.csv."""
-    X_tr, X_te = np.load(out / "train_emb.npy"), np.load(out / "test_emb.npy")
+    X_tr = np.load(out / "train_emb.npy", mmap_mode="r")
+    X_te = np.load(out / "test_emb.npy", mmap_mode="r")  # read from disk in chunks
     l_tr, l_te = np.load(out / "train_labels.npz"), np.load(out / "test_labels.npz")
     y_tr, y_te = l_tr["label"], l_te["label"]
     att_te = joblib.load(out / "prep.joblib")["lab_enc"].inverse_transform(l_te["attack"])
@@ -108,8 +109,16 @@ def stage_classify(a, out):
         per += C.per_class(att_te, pred, rows[-1]["model"], a.seed)
         grid += [{k: v for k, v in c.items() if k != "pred"} | {"seed": a.seed} for c in cands]
     if sup:
-        C.scale_inplace(X_tr, X_te)
-        sup_rows, preds = C.run_models(X_tr, y_tr, X_te, y_te, sup, a.seed)
+        if a.train_dedup:  # see C.dedup_weighted and DEVIATIONS.md
+            X_fit, y_fit, w_fit, n0 = C.dedup_weighted(X_tr, y_tr)
+            print(f"train rows {n0:,} -> {len(X_fit):,} unique (embedding, label) rows", flush=True)
+        else:
+            X_fit, y_fit, w_fit = np.array(X_tr), y_tr, None
+        scaler = C.ChunkedScaler().fit(X_fit, sample_weight=w_fit)
+        scaler.transform_inplace(X_fit)
+        sup_rows, preds = C.run_models(X_fit, y_fit, X_te, y_te, sup, a.seed, scaler=scaler,
+                                       sample_weight=w_fit)
+        del X_fit
         rows += sup_rows
         for name, pred in preds.items():
             per += C.per_class(att_te, pred, name, a.seed)
@@ -137,6 +146,9 @@ def main():
                         "(best F1 on the test set), 'val' = 20%% validation split of train")
     p.add_argument("--tag", default="", help="suffix for result files, e.g. _val")
     p.add_argument("--stages", default="prep,train,embed,classify")
+    p.add_argument("--train-dedup", action="store_true",
+                   help="train supervised models on unique (embedding, label) rows weighted by "
+                        "count (needed for 10%% runs in 5 GB of RAM)")
     p.add_argument("--no-bidirectional", dest="bidirectional", action="store_false")
     a = p.parse_args()
 
