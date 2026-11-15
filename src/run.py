@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from xcba import baselines as B
 from xcba import classify as C
 from xcba import data as D
 from xcba import model as M
@@ -63,6 +64,7 @@ def stage_train(a, out):
 
 
 def stage_embed(a, out):
+    """Edge embeddings -> <split>_emb.npy (float32, E x 256) + <split>_labels.npz."""
     prep = joblib.load(out / "prep.joblib")
     ckpt = Path(a.ckpt) if a.ckpt else out / "dgi.pt"
     for split in ("train", "test"):
@@ -72,20 +74,49 @@ def stage_embed(a, out):
         dgi.load_state_dict(torch.load(ckpt, map_location="cpu", weights_only=True))
         dgi.eval()
         emb = M.embed_edges(dgi.encoder, g)
-        df = pd.DataFrame(emb, columns=[str(i) for i in range(emb.shape[1])])
-        df["Attack"] = prep["lab_enc"].inverse_transform(g.edata["Attack"].numpy())
-        df["Label"] = g.edata["Label"].numpy()
-        df.to_parquet(out / f"{split}_embedded.parquet")
-        print(split, "embeddings", df.shape, flush=True)
+        np.save(out / f"{split}_emb.npy", emb)
+        np.savez(out / f"{split}_labels.npz", label=g.edata["Label"].numpy(),
+                 attack=g.edata["Attack"].numpy())
+        print(split, "embeddings", emb.shape, flush=True)
+        del g, emb
 
 
 def stage_classify(a, out):
-    tr = pd.read_parquet(out / "train_embedded.parquet")
-    te = pd.read_parquet(out / "test_embedded.parquet")
-    drop = ["Attack", "Label"]
-    rows = C.run_models(tr.drop(columns=drop), tr["Label"], te.drop(columns=drop), te["Label"],
-                        a.models.split(","), a.seed)
-    pd.DataFrame(rows).to_csv(out / "metrics.csv", index=False)
+    """Supervised classifiers (X-CBA rows of Table II) and unsupervised detectors (Anomal-E
+    rows and the AutoEncoder). Writes metrics.csv, per_class.csv and unsup_grid.csv."""
+    X_tr, X_te = np.load(out / "train_emb.npy"), np.load(out / "test_emb.npy")
+    l_tr, l_te = np.load(out / "train_labels.npz"), np.load(out / "test_labels.npz")
+    y_tr, y_te = l_tr["label"], l_te["label"]
+    att_te = joblib.load(out / "prep.joblib")["lab_enc"].inverse_transform(l_te["attack"])
+    names = a.models.split(",")
+    sup = [n for n in names if n in C.MODELS]
+    uns = [n for n in names if n in B.UNSUPERVISED]
+    unknown = set(names) - set(sup) - set(uns)
+    if unknown:
+        raise SystemExit(f"unknown models: {sorted(unknown)}")
+
+    rows, per, grid = [], [], []
+    for name in uns:  # on unscaled embeddings, as in the Anomal-E code
+        print(f"--- {name} (select on {a.select})", flush=True)
+        best, cands = B.run_unsupervised(name, X_tr, y_tr, X_te, y_te, a.seed, select=a.select)
+        pred = best.pop("pred")
+        rows.append({"model": f"anomale-{name}" if name != "ae" else "ae", "seed": a.seed,
+                     **C.metrics(y_te, pred), "train_seconds": best["fit_seconds"],
+                     "params": json.dumps({k: v for k, v in best.items()
+                                           if k not in ("model", "fit_seconds")})})
+        print(rows[-1], flush=True)
+        per += C.per_class(att_te, pred, rows[-1]["model"], a.seed)
+        grid += [{k: v for k, v in c.items() if k != "pred"} | {"seed": a.seed} for c in cands]
+    if sup:
+        C.scale_inplace(X_tr, X_te)
+        sup_rows, preds = C.run_models(X_tr, y_tr, X_te, y_te, sup, a.seed)
+        rows += sup_rows
+        for name, pred in preds.items():
+            per += C.per_class(att_te, pred, name, a.seed)
+    pd.DataFrame(rows).to_csv(out / f"metrics{a.tag}.csv", index=False)
+    pd.DataFrame(per).to_csv(out / f"per_class{a.tag}.csv", index=False)
+    if grid:
+        pd.DataFrame(grid).to_csv(out / f"unsup_grid{a.tag}.csv", index=False)
 
 
 def main():
@@ -98,7 +129,13 @@ def main():
     p.add_argument("--epochs", type=int, default=4000)
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--ckpt", help="DGI checkpoint to embed with (default outputs/<name>/dgi.pt)")
-    p.add_argument("--models", default="catboost")
+    p.add_argument("--models", default="catboost",
+                   help="comma list; supervised: " + ",".join(C.MODELS) +
+                        "; unsupervised: " + ",".join(sorted(B.UNSUPERVISED)))
+    p.add_argument("--select", choices=["test", "val"], default="test",
+                   help="how unsupervised detectors pick parameters: 'test' = Anomal-E code "
+                        "(best F1 on the test set), 'val' = 20%% validation split of train")
+    p.add_argument("--tag", default="", help="suffix for result files, e.g. _val")
     p.add_argument("--stages", default="prep,train,embed,classify")
     p.add_argument("--no-bidirectional", dest="bidirectional", action="store_false")
     a = p.parse_args()

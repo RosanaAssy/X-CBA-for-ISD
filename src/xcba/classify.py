@@ -42,17 +42,36 @@ def metrics(y_true, y_pred):
             "mcc": matthews_corrcoef(y_true, y_pred)}
 
 
+def per_class(attack_names, pred, model, seed):
+    """Share of test rows flagged as attack, per attack type: the detection rate for attack
+    types and the false-positive rate for 'Benign'."""
+    out = []
+    for name in np.unique(attack_names):
+        m = attack_names == name
+        out.append({"model": model, "seed": seed, "attack": name, "n_test": int(m.sum()),
+                    "flagged_share": float(pred[m].mean())})
+    return out
+
+
+def scale_inplace(X_train, X_test):
+    """StandardScaler fitted on train only (authors' notebook 2, cell 6), applied in place
+    so float32 arrays are not copied (memory)."""
+    scaler = StandardScaler().fit(X_train)
+    scaler.transform(X_train, copy=False)
+    scaler.transform(X_test, copy=False)
+
+
 def run_models(X_train, y_train, X_test, y_test, names, seed):
-    scaler = StandardScaler().fit(X_train)  # fitted on train only
-    X_train, X_test = scaler.transform(X_train), scaler.transform(X_test)
-    rows = []
+    """Fit each supervised model; return (metric rows, {name: test predictions})."""
+    rows, preds = [], {}
     for name in names:
         model = MODELS[name](seed)
         t0 = time.time()
         model.fit(X_train, y_train)
         fit_s = time.time() - t0
-        pred = np.asarray(model.predict(X_test)).ravel()
+        pred = np.asarray(model.predict(X_test)).ravel().astype(int)
+        preds[name] = pred
         rows.append({"model": name, "seed": seed, **metrics(y_test, pred),
                      "train_seconds": round(fit_s, 1)})
         print(rows[-1], flush=True)
-    return rows
+    return rows, preds

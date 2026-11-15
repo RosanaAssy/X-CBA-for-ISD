@@ -5,6 +5,7 @@ Module names and tensor shapes match the authors' code so that their released
 """
 import math
 
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -78,11 +79,17 @@ class DGI(nn.Module):
 
 @torch.no_grad()
 def embed_edges(encoder, g, chunk=200_000):
-    """Edge embeddings (E,256), identical to encoder(g, ...)[1] but computed in chunks so
-    the (E,1,256) activation never has to exist at once (needed on a 7 GB laptop)."""
+    """Edge embeddings (E,256) float32, identical to encoder(g, ...)[1] but computed in chunks
+    into one preallocated array, so neither the (E,1,256) activation nor a second copy of the
+    result ever exists (needed on a 7 GB laptop).
+
+    Note: an edge's embedding is W_edge(concat(h[u], h[v])), a function of its two endpoint
+    nodes only, so all flows between the same ordered pair of IPs get the same embedding."""
     layer = encoder.layers[0]
     h = layer.node_update(g, g.ndata["h"], g.edata["h"])
     u, v = g.edges()
-    out = [layer.W_edge(torch.cat((h[u[i:i + chunk]], h[v[i:i + chunk]]), 2)).sum(1)
-           for i in range(0, len(u), chunk)]
-    return torch.cat(out).numpy()
+    out = np.empty((len(u), layer.W_edge.out_features), dtype=np.float32)
+    for i in range(0, len(u), chunk):
+        out[i:i + chunk] = layer.W_edge(torch.cat((h[u[i:i + chunk]], h[v[i:i + chunk]]), 2)
+                                        ).sum(1).numpy()
+    return out

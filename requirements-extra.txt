@@ -1,0 +1,6 @@
+# Added after the first image build, in a separate Docker layer so the large wheels in
+# requirements.txt are not downloaded again. Anomal-E baselines (HBOS, PCA, CBLOF) use pyod,
+# as in the original Anomal-E code (github.com/waimorris/Anomal-E).
+pyod==1.1.3
+numba==0.59.1
+llvmlite==0.42.0

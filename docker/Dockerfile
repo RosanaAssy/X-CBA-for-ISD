@@ -18,4 +18,7 @@ RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -r /tmp/r
 # Added as a last layer to reuse the cached layers above; fold into requirements.txt on a clean rebuild.
 RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu torch==2.2.1+cpu
 
+COPY requirements-extra.txt /tmp/requirements-extra.txt
+RUN pip install -r /tmp/requirements-extra.txt
+
 CMD ["bash"]

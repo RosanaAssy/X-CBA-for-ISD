@@ -5,13 +5,19 @@ services:
       dockerfile: docker/Dockerfile
     image: xcba-lab:cpu
     working_dir: /work
+    # Run as the host user so files in outputs/ and results/ are not owned by root.
+    user: "${UID:-1000}:${GID:-1000}"
     volumes:
       - ./src:/work/src
       - ./data:/work/data
       - ./outputs:/work/outputs
+      - ./scripts:/work/scripts
+      - ./results:/work/results
     mem_limit: 5g
     cpus: 6
     environment:
       - PYTHONHASHSEED=13
       - DGLBACKEND=pytorch
+      - HOME=/tmp
+      - NUMBA_CACHE_DIR=/tmp/numba
     command: ["bash"]
