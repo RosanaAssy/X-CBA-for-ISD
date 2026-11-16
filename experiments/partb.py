@@ -166,6 +166,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("test", choices=[*TESTS, "all"])  # "all" = raw lookup perclass baserate
     p.add_argument("--runs", default="table2_ckpt_f0.10_s*")
+    p.add_argument("--suffix", default="", help="appended to output names, e.g. _pair")
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     todo = ["raw", "lookup", "perclass", "baserate"] if a.test == "all" else [a.test]
@@ -176,7 +177,7 @@ def main():
             r = TESTS[name](d)
             parts.append(r if isinstance(r, pd.DataFrame) else pd.DataFrame([r]))
         df = pd.concat(parts, ignore_index=True)
-        df.to_csv(OUT / f"{name}.csv", index=False)
+        df.to_csv(OUT / f"{name}{a.suffix}.csv", index=False)
         print(df.to_string(max_cols=12), flush=True)
 
 
