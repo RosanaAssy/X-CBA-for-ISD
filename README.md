@@ -93,8 +93,40 @@ on a laptop CPU. Run `bash scripts/make_colab_bundle.sh table2_ckpt_f0.10_s13`, 
 zip to Google Drive under `MyDrive/xcba/`, and run `colab/train_dgi_colab.ipynb` on a GPU
 runtime. *Not yet tested.*
 
-**Pitfall experiments (Part B).** Hypotheses are in `experiments/HYPOTHESES.md`. The
-experiment scripts are not written yet.
+**Pitfall experiments (Part B).** Hypotheses are in `experiments/HYPOTHESES.md` (committed
+before any test ran). Each test changes one thing relative to the reproduction:
+
+| Test | How it differs from the reproduction | Command |
+|---|---|---|
+| H1 raw features (P6) | CatBoost on the 39 flow features, no GNN | `python experiments/partb.py raw` |
+| H2 IP-pair lookup (P4) | majority label of the same IP pair in training, no model | `python experiments/partb.py lookup` |
+| H3 pair-disjoint split (P4) | `run.py --split pair` instead of the random split | via `scripts/partb.sh` |
+| H4 validation selection (P5) | `run.py --select val` for the Anomal-E baselines | via `scripts/partb.sh` |
+| H5 per-attack DR (P7) | per-class detection rates, no pipeline change | `python experiments/partb.py perclass` |
+| H6 base rate (P8) | attack test flows subsampled to 1% and 0.1% | `python experiments/partb.py baserate` |
+
+Run everything (needs the three Table II runs, about 2.5 hours):
+
+```bash
+docker compose run --rm lab bash scripts/partb.sh
+```
+
+Results and verdicts: `results/partb/PARTB_RESULTS.md`. The exploratory follow-up on the
+pair-disjoint runs: `python experiments/partb.py perclass --runs "partb_pair_f0.10_s*" --suffix _pair`
+(and the same with `baserate`).
+
+**Explainers (Figs. 2 and 3).** Both need a run with `prep.joblib`; we use a 2% run
+(deviation D8):
+
+```bash
+docker compose run --rm lab python experiments/xai_check.py --run eq_f02_s13   # sanity check
+docker compose run --rm lab python src/run.py --name eq_f02_s13 --csv data/NF-CSE-CIC-IDS2018-v2.csv \
+    --frac 0.02 --seed 13 --ckpt outputs/best_dgi.pkl --stages embed --tag _fig3
+docker compose run --rm lab python experiments/fig3.py --run eq_f02_s13        # Fig. 3, ~30 min
+```
+
+Write-ups: `results/xai/XAI_CHECK.md`, `results/fig3/FIG3.md`. Part C (revised claims):
+`results/partc/PARTC.md`.
 
 ## Reproducibility notes
 
