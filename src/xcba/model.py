@@ -9,7 +9,29 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import dgl.function as fn
+
+
+class EdgeList:
+    """Minimal DGL-free graph (used for DGI training on Colab, where DGL may not install).
+
+    Supports what the encoder needs: edges(), number_of_edges(), num_nodes()."""
+
+    def __init__(self, src, dst, num_nodes):
+        self.src, self.dst, self._n = src, dst, int(num_nodes)
+
+    def edges(self):
+        return self.src, self.dst
+
+    def number_of_edges(self):
+        return len(self.src)
+
+    num_edges = number_of_edges
+
+    def num_nodes(self):
+        return self._n
+
+    def to(self, device):
+        return EdgeList(self.src.to(device), self.dst.to(device), self._n)
 
 
 class SAGELayer(nn.Module):
@@ -22,6 +44,14 @@ class SAGELayer(nn.Module):
 
     def node_update(self, g, nfeats, efeats):
         """Mean-aggregate incoming edge features, concat with node features, linear + ReLU."""
+        if isinstance(g, EdgeList):  # same mean aggregation without DGL (0 for no in-edges)
+            _, dst = g.edges()
+            agg = torch.zeros(g.num_nodes(), *efeats.shape[1:], dtype=efeats.dtype,
+                              device=efeats.device).index_add_(0, dst, efeats)
+            deg = torch.bincount(dst, minlength=g.num_nodes()).clamp(min=1)
+            h_neigh = agg / deg.to(efeats.dtype).view(-1, *([1] * (efeats.dim() - 1)))
+            return F.relu(self.W_apply(torch.cat([nfeats, h_neigh], 2)))
+        import dgl.function as fn
         with g.local_scope():
             g.ndata["h"] = nfeats
             g.edata["h"] = efeats
@@ -75,6 +105,42 @@ class DGI(nn.Module):
         l1 = self.loss(positive, torch.ones_like(positive))
         l2 = self.loss(negative, torch.zeros_like(negative))
         return l1 + l2
+
+
+def unique_pairs(g):
+    """Unique ordered (u, v) endpoint pairs of the graph's edges and their edge counts."""
+    u, v = g.edges()
+    key = u.to(torch.int64) * g.num_nodes() + v.to(torch.int64)
+    uniq, count = torch.unique(key, return_counts=True)
+    return uniq // g.num_nodes(), uniq % g.num_nodes(), count
+
+
+def dgi_loss_pairs(dgi, g, n_features, e_features, pu, pv, count):
+    """DGI loss of DGI.forward, computed once per unique endpoint pair, weighted by count.
+
+    An edge embedding is W_edge(concat(h[u], h[v])), a function of its endpoints only, so
+    every edge-level mean in DGI.forward (the summary vector and both BCE terms) equals the
+    count-weighted mean over unique pairs. Same value and gradients up to floating-point
+    summation order, with about a quarter of the activation memory on NF-CSE-CIC-IDS2018."""
+    layer = dgi.encoder.layers[0]
+    assert len(dgi.encoder.layers) == 1
+    w = count.to(e_features.dtype)
+    total = w.sum()
+
+    def edge_emb(efeats):
+        h = layer.node_update(g, n_features, efeats)
+        return layer.W_edge(torch.cat((h[pu], h[pv]), 2)).sum(1)
+
+    positive = edge_emb(e_features)
+    # same corruption as SAGE.forward (one permutation of all edges, same RNG call)
+    negative = edge_emb(e_features[torch.randperm(g.number_of_edges(), device=e_features.device)])
+    summary = torch.sigmoid((w[:, None] * positive).sum(0) / total)
+    sp = dgi.discriminator(positive, summary)
+    sn = dgi.discriminator(negative, summary)
+    bce = F.binary_cross_entropy_with_logits
+    l1 = (w * bce(sp, torch.ones_like(sp), reduction="none")).sum() / total
+    l2 = (w * bce(sn, torch.zeros_like(sn), reduction="none")).sum() / total
+    return l1 + l2
 
 
 @torch.no_grad()

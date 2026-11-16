@@ -24,6 +24,7 @@ follow <https://github.com/waimorris/Anomal-E>.
 | `src/run.py` | One run: stages `prep`, `train`, `embed`, `classify` |
 | `src/summarize.py` | Mean ± std over seeds, compared with the paper's Table II |
 | `src/smoke_test.py` | Environment check |
+| `src/export_graph.py`, `src/check_torch_train.py` | Colab export of the training graph; equivalence check of the DGL-free training |
 | `scripts/table2.sh` | Table II reproduction over three seeds |
 | `scripts/make_colab_bundle.sh`, `colab/train_dgi_colab.ipynb` | DGI retraining on a Colab GPU |
 | `experiments/HYPOTHESES.md` | Part B hypotheses, committed before any pitfall experiment ran |
@@ -89,9 +90,23 @@ laptop.
 | `--tag _x` | Suffix for result files, so variants of one run do not overwrite each other |
 
 **DGI retraining on Colab.** Training the encoder for the authors' 4000 epochs is not feasible
-on a laptop CPU. Run `bash scripts/make_colab_bundle.sh table2_ckpt_f0.10_s13`, upload the
-zip to Google Drive under `MyDrive/xcba/`, and run `colab/train_dgi_colab.ipynb` on a GPU
-runtime. *Not yet tested.*
+on a laptop CPU. The Colab notebook needs no DGL: it uses a PyTorch-only version of the same
+model and computes the DGI loss once per unique IP pair, weighted by edge count (deviation D9;
+equal to the full loss, checked with `python src/check_torch_train.py --run cse_dbg --double`).
+
+1. `bash scripts/make_colab_bundle.sh table2_ckpt_f0.10_s13` writes
+   `colab/xcba_bundle_table2_ckpt_f0.10_s13.zip` (about 90 MB).
+2. Upload it to Google Drive in a folder `xcba/`, open `colab/train_dgi_colab.ipynb` in Colab,
+   choose a T4 GPU runtime and *Run all*. A dropped session resumes from Drive.
+3. Download `dgi_colab.pt`, `train_log.csv` and `run_info.json` into
+   `outputs/table2_ckpt_f0.10_s13/`, then embed and classify with the retrained encoder:
+
+```bash
+docker compose run --rm lab python src/run.py --name table2_ckpt_f0.10_s13 \
+    --csv data/NF-CSE-CIC-IDS2018-v2.csv --frac 0.10 --seed 13 \
+    --ckpt outputs/table2_ckpt_f0.10_s13/dgi_colab.pt --stages embed,classify \
+    --models catboost,lightgbm,xgboost --train-dedup --tag _retrained
+```
 
 **Pitfall experiments (Part B).** Hypotheses are in `experiments/HYPOTHESES.md` (committed
 before any test ran). Each test changes one thing relative to the reproduction:
