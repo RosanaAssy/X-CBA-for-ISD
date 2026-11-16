@@ -143,6 +143,18 @@ docker compose run --rm lab python experiments/fig3.py --run eq_f02_s13        #
 Write-ups: `results/xai/XAI_CHECK.md`, `results/fig3/FIG3.md`. Part C (revised claims):
 `results/partc/PARTC.md`.
 
+**Report and slides.** `scripts/report_figures.py` draws the report figures from `results/` into
+`results/figures/` (run it in the container). `report/build_report.py` and
+`report/build_slides.py` then write `report/X-CBA_reproduction_report.docx` and
+`report/X-CBA_presentation.pptx`; they need `python-docx` and `python-pptx` on the host:
+
+```bash
+docker compose run --rm lab python scripts/report_figures.py
+python3 -m pip install --target ~/.cache/xcba-docs python-docx==1.1.2 python-pptx==1.0.2
+PYTHONPATH=~/.cache/xcba-docs python3 report/build_report.py
+PYTHONPATH=~/.cache/xcba-docs python3 report/build_slides.py
+```
+
 ## Reproducibility notes
 
 - Seeds are fixed (`--seed`, default 13; `PYTHONHASHSEED=13`).
