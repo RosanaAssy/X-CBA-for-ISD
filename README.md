@@ -143,6 +143,15 @@ docker compose run --rm lab python experiments/fig3.py --run eq_f02_s13        #
 Write-ups: `results/xai/XAI_CHECK.md`, `results/fig3/FIG3.md`. Part C (revised claims):
 `results/partc/PARTC.md`.
 
+**Presentation demo.** `experiments/demo.py` replays four audit results in about 15 seconds from the
+saved outputs of seed 13 (X-CBA metrics, IP-pair lookup, precision at low attack rates, explainer
+check on a small graph); `--pause` waits for Enter between steps. Saved output:
+`report/demo_output.txt`.
+
+```bash
+docker compose run --rm lab python experiments/demo.py --pause
+```
+
 **Report and slides.** `scripts/report_figures.py` draws the report figures from `results/` into
 `results/figures/` (run it in the container). `report/build_report.py` and
 `report/build_slides.py` then write `report/X-CBA_reproduction_report.docx` and
