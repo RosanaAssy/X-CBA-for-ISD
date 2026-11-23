@@ -6,6 +6,5 @@ outputs/
 __pycache__/
 .ipynb_checkpoints/
 *.pdf
-colab/*.zip
 logs/
 .~lock*
