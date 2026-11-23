@@ -1,4 +1,4 @@
-"""Part B pitfall experiments that reuse a Table II run (see experiments/HYPOTHESES.md).
+"""Part B pitfall experiments that reuse a Table II run (see docs/HYPOTHESES.md).
 
 Each test reads outputs/<run>/ written by src/run.py and changes one thing only:
 

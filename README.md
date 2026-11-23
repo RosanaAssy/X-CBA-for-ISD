@@ -27,10 +27,17 @@ follow <https://github.com/waimorris/Anomal-E>.
 | `src/export_graph.py`, `src/check_torch_train.py` | Colab export of the training graph; equivalence check of the DGL-free training |
 | `scripts/table2.sh` | Table II reproduction over three seeds |
 | `scripts/make_colab_bundle.sh`, `colab/train_dgi_colab.ipynb` | DGI retraining on a Colab GPU |
-| `experiments/HYPOTHESES.md` | Part B hypotheses, committed before any pitfall experiment ran |
-| `DEVIATIONS.md` | Every departure from the paper or the authors' code |
-| `checkpoint/` | 14 Nov checkpoint package (desk audit, environment evidence, first number) |
-| `results/` | Small result tables kept in Git |
+| `docs/HYPOTHESES.md` | Part B hypotheses, committed before any pitfall experiment ran |
+| `docs/DEVIATIONS.md` | Every departure from the paper or the authors' code |
+| `docs/checkpoint/` | 14 Nov checkpoint package (desk audit, environment evidence, first number) |
+| `docs/analysis/` | Write-ups: Part B results, Part C revised claims, explainer check, Fig. 3 |
+| `docs/report/` | Report (.docx), slides (.pptx), presentation script, saved demo output |
+| `docs/PLAN.md` | Project plan |
+| `scripts/build_report.py`, `scripts/build_slides.py` | Generate the report and slides from the result files |
+| `results/` | Small result tables and figures produced by the code, kept in Git |
+
+Everything that is not code (plans, audit, analysis write-ups, report, slides) is under `docs/`.
+The paper and the course brief are kept locally in `docs/references/` and are not in Git.
 
 `data/` and `outputs/` are not in Git: the datasets are large and must be downloaded
 separately, and runs write several GB of embeddings.
@@ -108,7 +115,7 @@ docker compose run --rm lab python src/run.py --name table2_ckpt_f0.10_s13 \
     --models catboost,lightgbm,xgboost --train-dedup --tag _retrained
 ```
 
-**Pitfall experiments (Part B).** Hypotheses are in `experiments/HYPOTHESES.md` (committed
+**Pitfall experiments (Part B).** Hypotheses are in `docs/HYPOTHESES.md` (committed
 before any test ran). Each test changes one thing relative to the reproduction:
 
 | Test | How it differs from the reproduction | Command |
@@ -126,7 +133,7 @@ Run everything (needs the three Table II runs, about 2.5 hours):
 docker compose run --rm lab bash scripts/partb.sh
 ```
 
-Results and verdicts: `results/partb/PARTB_RESULTS.md`. The exploratory follow-up on the
+Results and verdicts: `docs/analysis/PARTB_RESULTS.md`. The exploratory follow-up on the
 pair-disjoint runs: `python experiments/partb.py perclass --runs "partb_pair_f0.10_s*" --suffix _pair`
 (and the same with `baserate`).
 
@@ -140,35 +147,35 @@ docker compose run --rm lab python src/run.py --name eq_f02_s13 --csv data/NF-CS
 docker compose run --rm lab python experiments/fig3.py --run eq_f02_s13        # Fig. 3, ~30 min
 ```
 
-Write-ups: `results/xai/XAI_CHECK.md`, `results/fig3/FIG3.md`. Part C (revised claims):
-`results/partc/PARTC.md`.
+Write-ups: `docs/analysis/XAI_CHECK.md`, `docs/analysis/FIG3.md`. Part C (revised claims):
+`docs/analysis/PARTC.md`.
 
 **Presentation demo.** `experiments/demo.py` replays four audit results in about 15 seconds from the
 saved outputs of seed 13 (X-CBA metrics, IP-pair lookup, precision at low attack rates, explainer
 check on a small graph); `--pause` waits for Enter between steps. Saved output:
-`report/demo_output.txt`.
+`docs/report/demo_output.txt`.
 
 ```bash
 docker compose run --rm lab python experiments/demo.py --pause
 ```
 
 **Report and slides.** `scripts/report_figures.py` draws the report figures from `results/` into
-`results/figures/` (run it in the container). `report/build_report.py` and
-`report/build_slides.py` then write `report/X-CBA_reproduction_report.docx` and
-`report/X-CBA_presentation.pptx`; they need `python-docx` and `python-pptx` on the host:
+`results/figures/` (run it in the container). `scripts/build_report.py` and
+`scripts/build_slides.py` then write `docs/report/X-CBA_reproduction_report.docx` and
+`docs/report/X-CBA_presentation.pptx`; they need `python-docx` and `python-pptx` on the host:
 
 ```bash
 docker compose run --rm lab python scripts/report_figures.py
 python3 -m pip install --target ~/.cache/xcba-docs python-docx==1.1.2 python-pptx==1.0.2
-PYTHONPATH=~/.cache/xcba-docs python3 report/build_report.py
-PYTHONPATH=~/.cache/xcba-docs python3 report/build_slides.py
+PYTHONPATH=~/.cache/xcba-docs python3 scripts/build_report.py
+PYTHONPATH=~/.cache/xcba-docs python3 scripts/build_slides.py
 ```
 
 ## Reproducibility notes
 
 - Seeds are fixed (`--seed`, default 13; `PYTHONHASHSEED=13`).
-- Our dataset copy is truncated (17.1M of 18.9M flows); see `DEVIATIONS.md`, D1.
-- Every departure from the paper and the authors' code is in `DEVIATIONS.md`.
+- Our dataset copy is truncated (17.1M of 18.9M flows); see `docs/DEVIATIONS.md`, D1.
+- Every departure from the paper and the authors' code is in `docs/DEVIATIONS.md`.
 
 ## License
 

@@ -110,7 +110,7 @@ def stage_classify(a, out):
         all_preds[rows[-1]["model"]] = pred
         grid += [{k: v for k, v in c.items() if k != "pred"} | {"seed": a.seed} for c in cands]
     if sup:
-        if a.train_dedup:  # see C.dedup_weighted and DEVIATIONS.md
+        if a.train_dedup:  # see C.dedup_weighted and docs/DEVIATIONS.md
             X_fit, y_fit, w_fit, n0 = C.dedup_weighted(X_tr, y_tr)
             print(f"train rows {n0:,} -> {len(X_fit):,} unique (embedding, label) rows", flush=True)
         else:

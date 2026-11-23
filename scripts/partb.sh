@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Part B pitfall experiments (experiments/HYPOTHESES.md). Needs the Table II runs of
+# Part B pitfall experiments (docs/HYPOTHESES.md). Needs the Table II runs of
 # scripts/table2.sh with their embeddings kept (KEEP_EMB_SEEDS="13 14 15").
 #
 # Run from the project root:
