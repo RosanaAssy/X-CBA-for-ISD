@@ -9,3 +9,8 @@ __pycache__/
 logs/
 .~lock*
 docs/
+results/
+scripts/build_report.py
+scripts/build_slides.py
+scripts/report_figures.py
+experiments/demo.py

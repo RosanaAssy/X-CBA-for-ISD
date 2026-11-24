@@ -25,19 +25,19 @@ follow <https://github.com/waimorris/Anomal-E>.
 | `src/summarize.py` | Mean ± std over seeds, compared with the paper's Table II |
 | `src/smoke_test.py` | Environment check |
 | `scripts/table2.sh` | Table II reproduction over three seeds |
-| `scripts/build_report.py`, `scripts/build_slides.py` | Generate the report and slides from the result files |
-| `results/` | Small result tables and figures produced by the code, kept in Git |
+| `results/` | Created by the scripts: result tables and figures (not in Git) |
 
-This repository holds the code and the result tables and figures it produces. The written
-material (hypotheses, deviations log, audit, analysis, report and slides) is kept in a local
-`docs/` folder that is not part of the repository.
+This repository holds the implementation code only. Running the scripts below recreates the
+result tables and figures in `results/`.
 
-`data/` and `outputs/` are not in Git: the datasets are large and must be downloaded
+`data/`, `outputs/` and `results/` are not in Git: the datasets are large and must be downloaded
 separately, and runs write several GB of embeddings.
 
 ## Setup
 
 Requirements: Docker with Compose, about 8 GB of RAM and 15 GB of free disk. No GPU is needed.
+Create the working folders first, so Docker does not create them owned by root:
+`mkdir -p data outputs results`.
 
 1. Download **NF-CSE-CIC-IDS2018-v2** from the University of Queensland NIDS datasets page
    (<https://staff.itee.uq.edu.au/marius/NIDS_datasets/>) and save the CSV as
@@ -126,26 +126,6 @@ docker compose run --rm lab python experiments/fig3.py --run eq_f02_s13        #
 ```
 
 Results are written to `results/xai/` and `results/fig3/`.
-
-**Presentation demo.** `experiments/demo.py` replays four audit results in about 15 seconds from the
-saved outputs of seed 13 (X-CBA metrics, IP-pair lookup, precision at low attack rates, explainer
-check on a small graph); `--pause` waits for Enter between steps.
-
-```bash
-docker compose run --rm lab python experiments/demo.py --pause
-```
-
-**Report and slides.** `scripts/report_figures.py` draws the report figures from `results/` into
-`results/figures/` (run it in the container). `scripts/build_report.py` and
-`scripts/build_slides.py` then write the report (.docx) and slides (.pptx) into the local
-`docs/report/` folder; they need `python-docx` and `python-pptx` on the host:
-
-```bash
-docker compose run --rm lab python scripts/report_figures.py
-python3 -m pip install --target ~/.cache/xcba-docs python-docx==1.1.2 python-pptx==1.0.2
-PYTHONPATH=~/.cache/xcba-docs python3 scripts/build_report.py
-PYTHONPATH=~/.cache/xcba-docs python3 scripts/build_slides.py
-```
 
 ## Reproducibility notes
 
