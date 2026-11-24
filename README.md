@@ -25,17 +25,12 @@ follow <https://github.com/waimorris/Anomal-E>.
 | `src/summarize.py` | Mean ± std over seeds, compared with the paper's Table II |
 | `src/smoke_test.py` | Environment check |
 | `scripts/table2.sh` | Table II reproduction over three seeds |
-| `docs/HYPOTHESES.md` | Part B hypotheses, committed before any pitfall experiment ran |
-| `docs/DEVIATIONS.md` | Every departure from the paper or the authors' code |
-| `docs/checkpoint/` | 14 Nov checkpoint package (desk audit, environment evidence, first number) |
-| `docs/analysis/` | Write-ups: Part B results, Part C revised claims, explainer check, Fig. 3 |
-| `docs/report/` | Report (.docx), slides (.pptx), presentation script, saved demo output |
-| `docs/PLAN.md` | Project plan |
 | `scripts/build_report.py`, `scripts/build_slides.py` | Generate the report and slides from the result files |
 | `results/` | Small result tables and figures produced by the code, kept in Git |
 
-Everything that is not code (plans, audit, analysis write-ups, report, slides) is under `docs/`.
-The paper and the course brief are kept locally in `docs/references/` and are not in Git.
+This repository holds the code and the result tables and figures it produces. The written
+material (hypotheses, deviations log, audit, analysis, report and slides) is kept in a local
+`docs/` folder that is not part of the repository.
 
 `data/` and `outputs/` are not in Git: the datasets are large and must be downloaded
 separately, and runs write several GB of embeddings.
@@ -99,8 +94,7 @@ in the authors' code). The authors' 4000 epochs are not feasible on a laptop CPU
 reported results use their trained encoder (`--ckpt outputs/best_dgi.pkl`); training itself
 was tested on a 1% sample for 5 epochs.
 
-**Pitfall experiments (Part B).** Hypotheses are in `docs/HYPOTHESES.md` (committed
-before any test ran). Each test changes one thing relative to the reproduction:
+**Pitfall experiments (Part B).** Hypotheses were written down before any test ran. Each test changes one thing relative to the reproduction:
 
 | Test | How it differs from the reproduction | Command |
 |---|---|---|
@@ -117,7 +111,7 @@ Run everything (needs the three Table II runs, about 2.5 hours):
 docker compose run --rm lab bash scripts/partb.sh
 ```
 
-Results and verdicts: `docs/analysis/PARTB_RESULTS.md`. The exploratory follow-up on the
+Results are written to `results/partb/`. The exploratory follow-up on the
 pair-disjoint runs: `python experiments/partb.py perclass --runs "partb_pair_f0.10_s*" --suffix _pair`
 (and the same with `baserate`).
 
@@ -131,13 +125,11 @@ docker compose run --rm lab python src/run.py --name eq_f02_s13 --csv data/NF-CS
 docker compose run --rm lab python experiments/fig3.py --run eq_f02_s13        # Fig. 3, ~30 min
 ```
 
-Write-ups: `docs/analysis/XAI_CHECK.md`, `docs/analysis/FIG3.md`. Part C (revised claims):
-`docs/analysis/PARTC.md`.
+Results are written to `results/xai/` and `results/fig3/`.
 
 **Presentation demo.** `experiments/demo.py` replays four audit results in about 15 seconds from the
 saved outputs of seed 13 (X-CBA metrics, IP-pair lookup, precision at low attack rates, explainer
-check on a small graph); `--pause` waits for Enter between steps. Saved output:
-`docs/report/demo_output.txt`.
+check on a small graph); `--pause` waits for Enter between steps.
 
 ```bash
 docker compose run --rm lab python experiments/demo.py --pause
@@ -145,8 +137,8 @@ docker compose run --rm lab python experiments/demo.py --pause
 
 **Report and slides.** `scripts/report_figures.py` draws the report figures from `results/` into
 `results/figures/` (run it in the container). `scripts/build_report.py` and
-`scripts/build_slides.py` then write `docs/report/X-CBA_reproduction_report.docx` and
-`docs/report/X-CBA_presentation.pptx`; they need `python-docx` and `python-pptx` on the host:
+`scripts/build_slides.py` then write the report (.docx) and slides (.pptx) into the local
+`docs/report/` folder; they need `python-docx` and `python-pptx` on the host:
 
 ```bash
 docker compose run --rm lab python scripts/report_figures.py
@@ -158,8 +150,8 @@ PYTHONPATH=~/.cache/xcba-docs python3 scripts/build_slides.py
 ## Reproducibility notes
 
 - Seeds are fixed (`--seed`, default 13; `PYTHONHASHSEED=13`).
-- Our dataset copy is truncated (17.1M of 18.9M flows); see `docs/DEVIATIONS.md`, D1.
-- Every departure from the paper and the authors' code is in `docs/DEVIATIONS.md`.
+- Our dataset copy is truncated (17.1M of 18.9M flows); the sampling code skips the cut-off last row.
+- Departures from the paper and the authors' code are documented in the report.
 
 ## License
 
